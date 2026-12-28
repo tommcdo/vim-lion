@@ -58,6 +58,8 @@ Mappings can be configured with the following options:
   g:lion_map_right        Mapping for right-align operator   gl
   g:lion_map_left         Mapping for left-align operator    gL
 
+Space squeezing applies only at alignment targets inside the selected range.
+
 ISSUES AND TODO                                 *lion-issues* *lion-todo*
 
 See https://github.com/tommcdo/vim-lion/issues for bugs and issues.

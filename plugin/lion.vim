@@ -71,12 +71,11 @@ function! s:align(mode, type, vis, align_char)
 			let s:lion_squeeze_spaces = 0
 		endif
 
-		" Squeeze extra spaces before aligning
-		if s:lion_squeeze_spaces
-			for lnum in range(start_line, end_line)
-				call setline(lnum, substitute(getline(lnum), '\(^\s*\)\@<! \{2,}', ' ', 'g'))
-			endfor
-		endif
+		" Keep the end of each selection aligned with edits made inside it.
+		let line_ends = []
+		for line_number in range(start_line, end_line)
+			call add(line_ends, line_number == end_line ? end_col : middle_end_col)
+		endfor
 
 		" Align for each character up to count or maximum occurrences
 		let iteration = 1
@@ -91,14 +90,28 @@ function! s:align(mode, type, vis, align_char)
 				else
 					let start = middle_start_col
 				endif
-				if line_number == end_line
-					let end = end_col
-				else
-					let end = middle_end_col
-				endif
+				let line_index = line_number - start_line
+				let end = line_ends[line_index]
 				let line_str = getline(line_number)
 				" Find the 'real' and 'virtual' positions of the align character in this line
 				let [real_pos, virtual_pos] = s:match_pos(a:mode, line_str, align_pattern, skip + iteration, line_number, start, end)
+				if s:lion_squeeze_spaces && real_pos > 0
+					let prefix = strpart(line_str, 0, real_pos)
+					let space_start = match(prefix, ' \+$')
+					if space_start >= 0 && strpart(prefix, 0, space_start) =~# '\S'
+						let space_start = max([space_start, start - 1])
+						let removed = real_pos - space_start - 1
+						if removed > 0
+							let line_str = strpart(line_str, 0, space_start) . ' ' . strpart(line_str, real_pos)
+							call setline(line_number, line_str)
+							if end != -1
+								let line_ends[line_index] -= removed
+							endif
+							let real_pos -= removed
+							let virtual_pos = virtcol([line_number, real_pos])
+						endif
+					endif
+				endif
 				let line_virtual_pos += [[real_pos, virtual_pos]]
 				let longest = max([longest, virtual_pos])
 			endfor
@@ -115,6 +128,10 @@ function! s:align(mode, type, vis, align_char)
 						let new_line = line_str[:(real_pos - 1)] . spaces . line_str[(real_pos):]
 					endif
 					call setline(line_number, new_line)
+					let line_index = line_number - start_line
+					if s:lion_squeeze_spaces && line_ends[line_index] != -1
+						let line_ends[line_index] += strlen(spaces)
+					endif
 				endif
 			endfor
 			if s:count - iteration == 0 || longest == -1
